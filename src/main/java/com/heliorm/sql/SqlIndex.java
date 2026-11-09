@@ -1,7 +1,7 @@
 package com.heliorm.sql;
 
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -13,13 +13,17 @@ final class SqlIndex implements Index {
     private final Table table;
     private final String name;
     private final boolean unique;
+    // LinkedHashMap, not HashMap: columns are added in the order DatabaseMetaData.getIndexInfo()
+    // reports them (its ORDINAL_POSITION order), which is the index's real column order - a
+    // composite index is only usable for a lookup on its leading column(s), so that order matters
+    // and must survive into columns().
     private final Map<String, Column> columns;
 
     public SqlIndex(Table table, String name, boolean unique) {
         this.table = table;
         this.name = name;
         this.unique = unique;
-        this.columns = new HashMap<>();
+        this.columns = new LinkedHashMap<>();
     }
 
     @Override
@@ -34,7 +38,7 @@ final class SqlIndex implements Index {
 
     @Override
     public Set<Column> columns() {
-        return new HashSet<>(columns.values());
+        return new LinkedHashSet<>(columns.values());
     }
 
     @Override

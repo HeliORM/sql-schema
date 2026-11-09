@@ -147,17 +147,22 @@ public final class SqlVerifier {
         return false;
     }
 
+    // Order-sensitive: a composite index is only usable for a lookup on its leading column(s), so
+    // (login, sender) and (sender, login) are different indexes even though they cover the same
+    // columns. columns() has no order of its own (it is declared as a Set), but both the model side
+    // (how a caller builds the Index it wants) and the read side (SqlIndex, built from
+    // DatabaseMetaData.getIndexInfo()'s ORDINAL_POSITION order) are expected to iterate it in the
+    // index's real column order - that is what is compared here.
     private boolean isSame(Set<Column> one, Set<Column> other) {
         if (one.size() != other.size()) {
             return false;
         }
-        var oneMap = one.stream().collect(Collectors.toMap(Column::name, col -> col));
-        var otherMap = other.stream().collect(Collectors.toMap(Column::name, col -> col));
-        for (var name : oneMap.keySet()) {
-            if (!otherMap.containsKey(name)) {
-                return false;
-            }
-            if (isNotSame(oneMap.get(name), otherMap.get(name))) {
+        var oneColumns = List.copyOf(one);
+        var otherColumns = List.copyOf(other);
+        for (var i = 0; i < oneColumns.size(); i++) {
+            var oneColumn = oneColumns.get(i);
+            var otherColumn = otherColumns.get(i);
+            if (!oneColumn.name().equals(otherColumn.name()) || isNotSame(oneColumn, otherColumn)) {
                 return false;
             }
         }

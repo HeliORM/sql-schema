@@ -1,7 +1,7 @@
 package com.heliorm.sql;
 
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -16,7 +16,7 @@ final class TestIndex implements Index {
         this.table = table;
         this.name = name;
         this.unique = unique;
-        this.columns = new HashMap<>();
+        this.columns = new LinkedHashMap<>();
     }
 
     @Override
@@ -31,7 +31,7 @@ final class TestIndex implements Index {
 
     @Override
     public Set<Column> columns() {
-        return new HashSet<>(columns.values());
+        return new LinkedHashSet<>(columns.values());
     }
 
     @Override

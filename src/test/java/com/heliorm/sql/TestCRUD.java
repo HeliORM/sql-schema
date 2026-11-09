@@ -7,7 +7,9 @@ import org.junit.jupiter.api.TestMethodOrder;
 import java.sql.JDBCType;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -279,11 +281,19 @@ public final class TestCRUD extends AbstractSqlTest {
     public void addMultiColumnIndex() throws SqlModellerException {
         var index = new TestIndex(table, "index1", true);
         index.addColumn(table.getColumn("fullName"));
-        index.addColumn(table.getColumn("age"));
+        index.addColumn(table.getColumn("contact"));
         table.addIndex(index);
         modeller.addIndex(index);
         var loaded = modeller.readTable(db, "Person");
         assertTrue(isSameTable(loaded, table), "Table we modified must be the same as the one loaded");
+
+        // The column order declared above (fullName, then contact) must survive the round trip
+        // through the real database - a composite index created with its columns reversed is only
+        // usable for a lookup on the leading column(s) it was actually given, not the ones it was
+        // meant to have. SqlIndexTest and SqlVerifierIndexOrderTest cover the underlying bug
+        // deterministically; this is the end-to-end check against a real database.
+        var loadedColumnNames = loaded.getIndex("index1").columns().stream().map(Column::name).toList();
+        assertEquals(List.of("fullName", "contact"), loadedColumnNames, "Index columns must come back in the order they were declared");
     }
 
     @Test

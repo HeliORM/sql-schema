@@ -11,6 +11,7 @@ import org.testcontainers.utility.DockerImageName;
 import javax.sql.DataSource;
 import java.sql.JDBCType;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -153,9 +154,30 @@ class AbstractSqlTest {
     protected boolean isSameIndex(Index one, Index other) {
         boolean same = one.name().equals(other.name()) && (one.unique() == other.unique());
         if (same) {
-            return isSameColumns(one.columns(), other.columns());
+            return isSameIndexColumns(one.columns(), other.columns());
         }
         return false;
+    }
+
+    /**
+     * Unlike a table's own columns, an index's columns are ordered - a composite index is only usable
+     * for a lookup on its leading column(s), so comparing by name alone (as {@link #isSameColumns}
+     * does for a table) would call (login, sender) and (sender, login) the same index.
+     */
+    protected boolean isSameIndexColumns(Set<Column> one, Set<Column> other) {
+        if (one.size() != other.size()) {
+            say("Index columns: one.size %d != other.size %d", one.size(), other.size());
+            return false;
+        }
+        var oneColumns = List.copyOf(one);
+        var otherColumns = List.copyOf(other);
+        for (var i = 0; i < oneColumns.size(); i++) {
+            if (!isSameColumn(oneColumns.get(i), otherColumns.get(i))) {
+                say("Index columns differ at position %d: %s vs %s", i, oneColumns.get(i).name(), otherColumns.get(i).name());
+                return false;
+            }
+        }
+        return true;
     }
 
     protected boolean isSameColumn(Column one, Column other) {
