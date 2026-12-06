@@ -677,10 +677,8 @@ public abstract class SqlModeller {
                         new SqlDecimalColumn(table, columnName, jdbcType, nullable, defVal, size, rs.getInt("DECIMAL_DIGITS"));
                 case DOUBLE -> new SqlDoubleColumn(table, columnName, jdbcType, nullable, defVal);
                 case INTEGER, TINYINT, SMALLINT, BIGINT -> {
-                    if (autoIncrement) {
-                        yield new SqlIntegerColumn(table, columnName, jdbcType, nullable, defVal, true);
-                    }
-                    yield new SqlIntegerColumn(table, columnName, jdbcType, nullable, defVal, false);
+                    var unsigned = typeName != null && typeName.toUpperCase().contains("UNSIGNED");
+                    yield new SqlIntegerColumn(table, columnName, jdbcType, nullable, defVal, autoIncrement, unsigned);
                 }
                 default ->
                         throw new SqlModellerException(format("Unsupported JDBC type %s in result set. BUG!", jdbcType.getName()));

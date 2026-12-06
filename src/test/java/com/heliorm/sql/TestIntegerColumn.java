@@ -5,6 +5,19 @@ import java.util.Collections;
 
 public final class TestIntegerColumn extends TestColumn implements IntegerColumn{
 
+    private boolean unsigned;
+
+    /** This column, made unsigned. */
+    public TestIntegerColumn asUnsigned() {
+        this.unsigned = true;
+        return this;
+    }
+
+    @Override
+    public boolean unsigned() {
+        return unsigned;
+    }
+
     public TestIntegerColumn(Table table, String name, JDBCType jdbcType) {
         super(table, name, jdbcType);
     }
