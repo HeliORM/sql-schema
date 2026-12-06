@@ -11,6 +11,7 @@ final class TestIndex implements Index {
     private final String name;
     private final boolean unique;
     private final Map<String, Column> columns;
+    private final Map<String, Integer> prefixes = new java.util.HashMap<>();
 
     public TestIndex(Table table, String name, boolean unique) {
         this.table = table;
@@ -41,5 +42,16 @@ final class TestIndex implements Index {
 
     void addColumn(Column column) {
         columns.put(column.name(), column);
+    }
+
+    void addColumn(Column column, int prefixLength) {
+        columns.put(column.name(), column);
+        prefixes.put(column.name(), prefixLength);
+    }
+
+    @Override
+    public java.util.OptionalInt prefixLength(Column column) {
+        var length = prefixes.get(column.name());
+        return length == null ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(length);
     }
 }
