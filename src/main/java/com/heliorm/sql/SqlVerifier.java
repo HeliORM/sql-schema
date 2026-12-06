@@ -40,18 +40,39 @@ public final class SqlVerifier {
      * @return The changes made to synchronize the table.
      */
     public List<Action> synchronizeDatabaseTable(Table table) throws SqlModellerException {
+        return run(table, true);
+    }
+
+    /**
+     * Work out what {@link #synchronizeDatabaseTable(Table)} would change to make a table in a SQL database the same
+     * as the abstraction supplied, without changing anything. The database is only read.
+     *
+     * <p>The actions are those that a call to {@code synchronizeDatabaseTable} would return, in the same order, so this
+     * can be used to show a plan for approval, or to verify a database the caller does not own: a non-empty plan
+     * means the database differs from the model.
+     *
+     * @param table The table
+     * @return The changes that would be made to synchronize the table, empty if it is already in sync
+     */
+    public List<Action> plan(Table table) throws SqlModellerException {
+        return run(table, false);
+    }
+
+    private List<Action> run(Table table, boolean apply) throws SqlModellerException {
         if (!modeller.tableExists(table)) {
-            modeller.createTable(table);
+            if (apply) {
+                modeller.createTable(table);
+            }
             return Collections.singletonList(Action.createTable(table));
         } else {
             var actions = new ArrayList<Action>();
-            actions.addAll(synchronizeColumns(table));
-            actions.addAll(synchronizeIndexes(table));
+            actions.addAll(synchronizeColumns(table, apply));
+            actions.addAll(synchronizeIndexes(table, apply));
             return actions;
         }
     }
 
-    private List<Action> synchronizeColumns(Table table) throws SqlModellerException {
+    private List<Action> synchronizeColumns(Table table, boolean apply) throws SqlModellerException {
         Table sqlTable = modeller.readTable(table.getDatabase(), table.getName());
         Map<String, Column> tableColumns = table.getColumns().stream()
                 .collect(Collectors.toMap(Column::name, col -> col, (a, b) -> b, LinkedHashMap::new));
@@ -61,7 +82,9 @@ public final class SqlVerifier {
         for (var name : tableColumns.keySet()) {
             var tableColumn = tableColumns.get(name);
             if (!sqlColumns.keySet().stream().anyMatch(key -> key.equalsIgnoreCase(name))) {
-                modeller.addColumn(tableColumn);
+                if (apply) {
+                    modeller.addColumn(tableColumn);
+                }
                 actions.add(Action.addColumn(tableColumn));
             } else {
                 var opt = sqlColumns.keySet().stream().filter(key -> key.equalsIgnoreCase(name))
@@ -69,11 +92,15 @@ public final class SqlVerifier {
                 if (opt.isPresent()) {
                     var sqlColumn = opt.get();
                     if (!sqlColumn.name().equals(tableColumn.name()) && modeller.caseSensitiveNames()) {
-                        modeller.renameColumn(sqlColumn, tableColumn);
+                        if (apply) {
+                    modeller.renameColumn(sqlColumn, tableColumn);
+                }
                         actions.add(Action.renameColumn(sqlColumn, tableColumn));
                     }
                     if (isNotSame(tableColumn, sqlColumn)) {
-                        modeller.modifyColumn(sqlColumn, tableColumn);
+                        if (apply) {
+                    modeller.modifyColumn(sqlColumn, tableColumn);
+                }
                         actions.add(Action.modifyColumn(tableColumn));
                     }
                 }
@@ -84,7 +111,9 @@ public final class SqlVerifier {
             // names are matched ignoring case above, so a column that only differs in case is not "missing"
             if (tableColumns.keySet().stream().noneMatch(key -> key.equalsIgnoreCase(name))) {
                 if (deleteMissingColumns) {
+                    if (apply) {
                     modeller.deleteColumn(sqlColumn);
+                }
                     actions.add(Action.deleteColumn(sqlColumn));
                 } else {
                     // A NOT NULL column the model doesn't mention would make inserts that omit it fail, so it is
@@ -95,7 +124,9 @@ public final class SqlVerifier {
                             && !sqlColumn.key() && !sqlColumn.autoIncrement()) {
                         if (sqlColumn instanceof SqlColumn) {
                             ((SqlColumn) sqlColumn).setNullable(true);
-                            modeller.modifyColumn(sqlColumn);
+                            if (apply) {
+                    modeller.modifyColumn(sqlColumn);
+                }
                             actions.add(Action.modifyColumn(sqlColumn));
                         }
                     }
@@ -105,7 +136,7 @@ public final class SqlVerifier {
         return actions;
     }
 
-    private List<Action> synchronizeIndexes(Table table) throws SqlModellerException {
+    private List<Action> synchronizeIndexes(Table table, boolean apply) throws SqlModellerException {
         Table sqlTable = modeller.readTable(table.getDatabase(), table.getName());
         Map<String, Index> tableIndexes = table.getIndexes().stream()
                 .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col, (a, b) -> b, LinkedHashMap::new));
@@ -115,12 +146,16 @@ public final class SqlVerifier {
         for (String name : tableIndexes.keySet()) {
             Index tableIndex = tableIndexes.get(name);
             if (!sqlIndexes.containsKey(name)) {
-                modeller.addIndex(tableIndex);
+                if (apply) {
+                    modeller.addIndex(tableIndex);
+                }
                 actions.add(Action.addIndex(tableIndex));
             } else {
                 Index sqlIndex = sqlIndexes.get(name);
                 if (!isSame(tableIndex, sqlIndex)) {
+                    if (apply) {
                     modeller.modifyIndex(tableIndex);
+                }
                     actions.add(Action.modifyIndex(tableIndex));
                 }
             }
@@ -129,7 +164,9 @@ public final class SqlVerifier {
             Index sqlIndex = sqlIndexes.get(name);
             if (!tableIndexes.containsKey(name)) {
                 if (deleteMissingIndexes) {
+                    if (apply) {
                     modeller.removeIndex(sqlIndex);
+                }
                     actions.add(Action.deleteIndex(sqlIndex));
                 }
             }
@@ -178,7 +215,7 @@ public final class SqlVerifier {
         for (var i = 0; i < oneColumns.size(); i++) {
             var oneColumn = oneColumns.get(i);
             var otherColumn = otherColumns.get(i);
-            if (!sameName(oneColumn.name(), otherColumn.name()) || isNotSame(oneColumn, otherColumn)) {
+            if (!sameName(oneColumn.name(), otherColumn.name())) {
                 return false;
             }
         }
