@@ -85,9 +85,11 @@ public final class SqlVerifier {
                     actions.add(Action.deleteColumn(sqlColumn));
                 } else {
                     // A NOT NULL column the model doesn't mention would make inserts that omit it fail, so it is
-                    // relaxed to nullable. A key or auto-increment column fills itself in, and altering one
-                    // means dropping and re-adding the table's primary key, so those are never touched.
-                    if (!sqlColumn.nullable() && !sqlColumn.key() && !sqlColumn.autoIncrement()) {
+                    // relaxed to nullable. A column with a default fills itself in, and so does a key or
+                    // auto-increment column (altering one means dropping and re-adding the table's primary
+                    // key), so those are never touched.
+                    if (!sqlColumn.nullable() && sqlColumn.defaultValue() == null
+                            && !sqlColumn.key() && !sqlColumn.autoIncrement()) {
                         if (sqlColumn instanceof SqlColumn) {
                             ((SqlColumn) sqlColumn).setNullable(true);
                             modeller.modifyColumn(sqlColumn);
