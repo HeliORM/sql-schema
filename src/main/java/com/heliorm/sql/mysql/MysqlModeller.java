@@ -72,8 +72,13 @@ public final class MysqlModeller extends SqlModeller {
 
     @Override
     public void modifyIndex(Index index) throws SqlModellerException {
-        removeIndex(index);
-        addIndex(index);
+        // One statement, so a failure (say a unique index over duplicate rows) leaves the old index in place
+        // instead of leaving the table without one.
+        try (var con = con(); var stmt = con.createStatement()) {
+            stmt.executeUpdate(makeModifyIndexQuery(index));
+        } catch (SQLException ex) {
+            throw new SqlModellerException(format("Error modifying index '%s' in table '%s' (%s)", index.name(), index.table().getName(), ex.getMessage()), ex);
+        }
     }
 
     @Override
@@ -275,10 +280,11 @@ public final class MysqlModeller extends SqlModeller {
 
     @Override
     protected String makeModifyIndexQuery(Index index) {
-        return format("ALTER %sINDEX %s ON %s %s",
+        return format("ALTER TABLE %s DROP INDEX %s, ADD %sINDEX %s (%s)",
+                getTableName(index.table()),
+                getIndexName(index),
                 index.unique() ? "UNIQUE " : "",
                 getIndexName(index),
-                getTableName(index.table()),
                 index.columns().stream()
                         .map(this::getColumnName)
                         .collect(Collectors.joining(",")));
