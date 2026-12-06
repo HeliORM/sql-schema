@@ -12,6 +12,12 @@ public final class TestDecimalColumn extends TestColumn implements DecimalColumn
         this.scale = 2;
     }
 
+    public TestDecimalColumn(Table table, String name, int precision, int scale, boolean nullable, String defaultValue) {
+        super(table, name, JDBCType.DECIMAL, nullable, defaultValue, false, false, null);
+        this.precision = precision;
+        this.scale = scale;
+    }
+
     public TestDecimalColumn(Table table, String name, int precision, int scale) {
         super(table, name, JDBCType.DECIMAL);
         this.precision = precision;

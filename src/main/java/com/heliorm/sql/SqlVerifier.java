@@ -197,14 +197,20 @@ public final class SqlVerifier {
             case BooleanColumn bc -> booleanValue(bc) == booleanValue(other);
             case BitColumn bc -> switch (other) {
                 case BooleanColumn obc -> booleanValue(bc) == booleanValue(obc);
-                default -> one.defaultValue().equals(other.defaultValue());
+                default -> sameDefaultText(one, other);
             };
             case IntegerColumn ic -> switch (other) {
                 case BooleanColumn bc -> booleanValue(bc) == booleanValue(ic);
-                default -> one.defaultValue().equals(other.defaultValue());
+                default -> sameDefaultText(one, other);
             };
-            default -> one.defaultValue().equals(other.defaultValue());
+            default -> sameDefaultText(one, other);
         };
+    }
+
+    /** Compare two defaults in the database's canonical spelling, see {@link SqlModeller#normalizeDefault}. */
+    private boolean sameDefaultText(Column one, Column other) {
+        return modeller.normalizeDefault(one, one.defaultValue())
+                .equals(modeller.normalizeDefault(other, other.defaultValue()));
     }
 
     private boolean booleanValue(Column column) {

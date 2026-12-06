@@ -187,4 +187,37 @@ class SqlVerifierExistingSchemaTest extends AbstractSqlTest {
         var ddl = showCreateTable("unsignedmodel");
         assertTrue(ddl.contains("`n` bigint(20) unsigned NOT NULL DEFAULT 0"), ddl);
     }
+
+    @Test
+    void aCurrentTimestampDefaultIsTheSameWhateverItsSpelling() throws Exception {
+        exec("DROP TABLE IF EXISTS tsdefault",
+                "CREATE TABLE tsdefault (ts DATETIME NOT NULL DEFAULT current_timestamp())");
+        var table = new TestTable(db, "tsdefault");
+        table.addColumn(new TestDateTimeColumn(table, "ts", JDBCType.TIMESTAMP, false, "CURRENT_TIMESTAMP"));
+
+        // used to be "modified" on every run, because the engine reports the default in its own spelling
+        assertEquals(List.of(), gentle.synchronizeDatabaseTable(table));
+    }
+
+    @Test
+    void numericDefaultsAreComparedByValue() throws Exception {
+        exec("DROP TABLE IF EXISTS numdefault",
+                "CREATE TABLE numdefault (amount DECIMAL(10,2) NOT NULL DEFAULT 0.00, n INT NOT NULL DEFAULT 5)");
+        var table = new TestTable(db, "numdefault");
+        table.addColumn(new TestDecimalColumn(table, "amount", 10, 2, false, "0"));
+        table.addColumn(new TestIntegerColumn(table, "n", JDBCType.INTEGER, false, "'5'", false));
+
+        assertEquals(List.of(), gentle.synchronizeDatabaseTable(table));
+    }
+
+    @Test
+    void aDefaultThatReallyDiffersIsStillModified() throws Exception {
+        exec("DROP TABLE IF EXISTS realdiff",
+                "CREATE TABLE realdiff (n INT NOT NULL DEFAULT 5, ts DATETIME NOT NULL DEFAULT current_timestamp())");
+        var table = new TestTable(db, "realdiff");
+        table.addColumn(new TestIntegerColumn(table, "n", JDBCType.INTEGER, false, "6", false));
+        table.addColumn(new TestDateTimeColumn(table, "ts", JDBCType.TIMESTAMP, false, "2020-01-01 00:00:00"));
+
+        assertEquals(2, gentle.synchronizeDatabaseTable(table).size());
+    }
 }
