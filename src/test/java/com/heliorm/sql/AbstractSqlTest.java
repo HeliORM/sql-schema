@@ -84,6 +84,33 @@ class AbstractSqlTest {
         verifier = SqlVerifier.forModeller(modeller, true, false);
     }
 
+    /** Run raw SQL against the test database, e.g. to set up a table the way another application made it. */
+    protected static void exec(String... statements) {
+        try (var con = jdbcDataSource.getConnection(); var stmt = con.createStatement()) {
+            for (var sql : statements) {
+                stmt.execute(sql);
+            }
+        } catch (SQLException ex) {
+            throw new RuntimeException(ex.getMessage(), ex);
+        }
+    }
+
+    /** The text of {@code SHOW CREATE TABLE}, for asserting on the schema as the database really has it (MySQL/MariaDB only). */
+    protected static String showCreateTable(String table) {
+        try (var con = jdbcDataSource.getConnection(); var stmt = con.createStatement();
+             var rs = stmt.executeQuery("SHOW CREATE TABLE `" + table + "`")) {
+            rs.next();
+            return rs.getString(2);
+        } catch (SQLException ex) {
+            throw new RuntimeException(ex.getMessage(), ex);
+        }
+    }
+
+    protected static boolean isMysql() {
+        var dbType = System.getenv("TEST_DB");
+        return dbType == null || dbType.equals("mysql");
+    }
+
     protected static void say(String fmt, Object... args) {
         System.out.printf(fmt, args);
         System.out.println();
