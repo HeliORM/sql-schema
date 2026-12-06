@@ -159,4 +159,32 @@ class SqlVerifierExistingSchemaTest extends AbstractSqlTest {
         var ddl = showCreateTable("idxchange");
         assertTrue(ddl.contains("KEY `idx` (`b`,`a`)"), ddl);
     }
+
+    @Test
+    void modifyingAnUnsignedIntegerColumnKeepsItUnsigned() throws Exception {
+        exec("DROP TABLE IF EXISTS unsignedcol",
+                "CREATE TABLE unsignedcol (n INT UNSIGNED NULL DEFAULT NULL, other INT UNSIGNED NOT NULL DEFAULT 5)");
+        var table = new TestTable(db, "unsignedcol");
+        // nullable differs, so "n" has to be modified; its UNSIGNED attribute isn't something the model mentions
+        table.addColumn(new TestIntegerColumn(table, "n", JDBCType.INTEGER, false, "0", false));
+        table.addColumn(new TestIntegerColumn(table, "other", JDBCType.INTEGER, false, "5", false));
+
+        var actions = gentle.synchronizeDatabaseTable(table);
+
+        assertEquals(1, actions.size());
+        var ddl = showCreateTable("unsignedcol");
+        assertTrue(ddl.contains("`n` int(10) unsigned NOT NULL DEFAULT 0"), ddl);
+    }
+
+    @Test
+    void aModelledUnsignedColumnIsCreatedUnsigned() throws Exception {
+        exec("DROP TABLE IF EXISTS unsignedmodel");
+        var table = new TestTable(db, "unsignedmodel");
+        table.addColumn(new TestIntegerColumn(table, "n", JDBCType.BIGINT, false, "0", false).asUnsigned());
+
+        gentle.synchronizeDatabaseTable(table);
+
+        var ddl = showCreateTable("unsignedmodel");
+        assertTrue(ddl.contains("`n` bigint(20) unsigned NOT NULL DEFAULT 0"), ddl);
+    }
 }

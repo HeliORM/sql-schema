@@ -11,6 +11,7 @@ import com.heliorm.sql.DecimalColumn;
 import com.heliorm.sql.DoubleColumn;
 import com.heliorm.sql.EnumColumn;
 import com.heliorm.sql.Index;
+import com.heliorm.sql.IntegerColumn;
 import com.heliorm.sql.SetColumn;
 import com.heliorm.sql.SqlModeller;
 import com.heliorm.sql.SqlModellerException;
@@ -112,6 +113,10 @@ public final class MysqlModeller extends SqlModeller {
     }
 
     private String getCreateType(Column column, boolean skipKey) {
+        return getCreateType(column, skipKey, false);
+    }
+
+    private String getCreateType(Column column, boolean skipKey, boolean keepUnsigned) {
         String typeName = column.jdbcType().getName();
         StringBuilder type = new StringBuilder();
         switch (column) {
@@ -155,6 +160,11 @@ public final class MysqlModeller extends SqlModeller {
                     typeName = "BLOB";
                 } else {
                     typeName = "TINYBLOB";
+                }
+            }
+            case IntegerColumn ic -> {
+                if (ic.unsigned() || keepUnsigned) {
+                    typeName = typeName + " UNSIGNED";
                 }
             }
             case DateColumn ignored -> typeName = "DATE";
@@ -259,7 +269,9 @@ public final class MysqlModeller extends SqlModeller {
         if (current.key()) {
             res.add(dropKey(current));
         }
-        res.add(modify(changed));
+        // the model may not say an integer column is unsigned, but the one in the database is: keep it so
+        var keepUnsigned = current instanceof IntegerColumn ci && ci.unsigned() && changed instanceof IntegerColumn;
+        res.add(modify(changed, keepUnsigned));
         return res;
     }
 
@@ -385,10 +397,14 @@ public final class MysqlModeller extends SqlModeller {
     }
 
     private String modify(Column column) {
+        return modify(column, false);
+    }
+
+    private String modify(Column column, boolean keepUnsigned) {
         return format("ALTER TABLE %s MODIFY COLUMN %s %s",
                 getTableName(column.table()),
                 getColumnName(column),
-                getCreateType(column));
+                getCreateType(column, false, keepUnsigned));
     }
 
 }
