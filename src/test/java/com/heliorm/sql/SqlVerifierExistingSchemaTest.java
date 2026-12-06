@@ -40,4 +40,35 @@ class SqlVerifierExistingSchemaTest extends AbstractSqlTest {
         assertTrue(ddl.contains("AUTO_INCREMENT"), ddl);
         assertTrue(ddl.contains("PRIMARY KEY (`id`)"), ddl);
     }
+
+    @Test
+    void aNotNullColumnWithADefaultThatTheModelDoesNotMentionIsNotTouched() throws Exception {
+        exec("DROP TABLE IF EXISTS defaulted",
+                "CREATE TABLE defaulted (name VARCHAR(10) NOT NULL, op CHAR(2) NOT NULL DEFAULT '==')");
+        var table = new TestTable(db, "defaulted");
+        table.addColumn(new TestStringColumn(table, "name", JDBCType.VARCHAR, false, false, 10));
+
+        var actions = gentle.synchronizeDatabaseTable(table);
+
+        // inserts that omit "op" already work, so there is nothing to relax
+        assertEquals(List.of(), actions);
+        var ddl = showCreateTable("defaulted");
+        assertTrue(ddl.contains("`op` char(2) NOT NULL DEFAULT '=='"), ddl);
+    }
+
+    @Test
+    void aNotNullColumnWithoutADefaultThatTheModelDoesNotMentionIsMadeNullable() throws Exception {
+        exec("DROP TABLE IF EXISTS undefaulted",
+                "CREATE TABLE undefaulted (name VARCHAR(10) NOT NULL, extra VARCHAR(10) NOT NULL)");
+        var table = new TestTable(db, "undefaulted");
+        table.addColumn(new TestStringColumn(table, "name", JDBCType.VARCHAR, false, false, 10));
+
+        var actions = gentle.synchronizeDatabaseTable(table);
+
+        // an insert that omits "extra" would fail, so it is relaxed
+        assertEquals(1, actions.size());
+        assertEquals(Action.Type.MODIFY_COLUMN, actions.getFirst().type());
+        var ddl = showCreateTable("undefaulted");
+        assertTrue(ddl.contains("`extra` varchar(10) DEFAULT NULL"), ddl);
+    }
 }
