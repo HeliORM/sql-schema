@@ -82,6 +82,11 @@ public final class MysqlModeller extends SqlModeller {
     }
 
     @Override
+    public boolean caseSensitiveNames() {
+        return false;
+    }
+
+    @Override
     protected boolean isEnumColumn(String columnName, JDBCType jdbcType, String typeName) {
         return typeName.equals("ENUM");
     }

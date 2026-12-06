@@ -289,6 +289,17 @@ public abstract class SqlModeller {
     public abstract boolean supportsSet();
 
     /**
+     * Whether this database tells two column or index names apart when they differ only in case. MySQL and
+     * MariaDB do not (so {@code acctsessionid} and {@code acctSessionId} are the same column and renaming one to
+     * the other changes nothing but spelling), PostgreSQL does for quoted identifiers.
+     *
+     * @return true if names must match exactly
+     */
+    public boolean caseSensitiveNames() {
+        return true;
+    }
+
+    /**
      * Remove an index from a SQL table.
      *
      * @param index The index to remove

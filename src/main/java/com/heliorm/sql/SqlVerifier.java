@@ -3,6 +3,7 @@ package com.heliorm.sql;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -66,7 +67,7 @@ public final class SqlVerifier {
                         .map(n -> sqlColumns.get(n)).findFirst();
                 if (opt.isPresent()) {
                     var sqlColumn = opt.get();
-                    if (!sqlColumn.name().equals(tableColumn.name())) {
+                    if (!sqlColumn.name().equals(tableColumn.name()) && modeller.caseSensitiveNames()) {
                         modeller.renameColumn(sqlColumn, tableColumn);
                         actions.add(Action.renameColumn(sqlColumn, tableColumn));
                     }
@@ -79,7 +80,8 @@ public final class SqlVerifier {
         }
         for (var name : sqlColumns.keySet()) {
             var sqlColumn = sqlColumns.get(name);
-            if (!tableColumns.containsKey(name)) {
+            // names are matched ignoring case above, so a column that only differs in case is not "missing"
+            if (tableColumns.keySet().stream().noneMatch(key -> key.equalsIgnoreCase(name))) {
                 if (deleteMissingColumns) {
                     modeller.deleteColumn(sqlColumn);
                     actions.add(Action.deleteColumn(sqlColumn));
@@ -105,9 +107,9 @@ public final class SqlVerifier {
     private List<Action> synchronizeIndexes(Table table) throws SqlModellerException {
         Table sqlTable = modeller.readTable(table.getDatabase(), table.getName());
         Map<String, Index> tableIndexes = table.getIndexes().stream()
-                .collect(Collectors.toMap(Index::name, col -> col));
+                .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col));
         Map<String, Index> sqlIndexes = sqlTable.getIndexes().stream()
-                .collect(Collectors.toMap(Index::name, col -> col));
+                .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col));
         List<Action> actions = new ArrayList<>();
         for (String name : tableIndexes.keySet()) {
             Index tableIndex = tableIndexes.get(name);
@@ -138,13 +140,13 @@ public final class SqlVerifier {
         return one.autoIncrement() != other.autoIncrement()
                 || one.nullable() != other.nullable()
                 || one.key() != other.key()
-                || !one.name().equals(other.name())
+                || !sameName(one.name(), other.name())
                 || !modeller.typesAreCompatible(one, other)
                 || !isSameDefault(one, other);
     }
 
     private boolean isSame(Index one, Index other) {
-        var same = one.name().equals(other.name())
+        var same = sameName(one.name(), other.name())
                 && (one.unique() == other.unique());
         if (same) {
             return isSame(one.columns(), other.columns());
@@ -167,11 +169,21 @@ public final class SqlVerifier {
         for (var i = 0; i < oneColumns.size(); i++) {
             var oneColumn = oneColumns.get(i);
             var otherColumn = otherColumns.get(i);
-            if (!oneColumn.name().equals(otherColumn.name()) || isNotSame(oneColumn, otherColumn)) {
+            if (!sameName(oneColumn.name(), otherColumn.name()) || isNotSame(oneColumn, otherColumn)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Two names refer to the same column or index: exactly equal, or equal ignoring case where the database does. */
+    private boolean sameName(String one, String other) {
+        return modeller.caseSensitiveNames() ? one.equals(other) : one.equalsIgnoreCase(other);
+    }
+
+    /** The key under which a name is looked up: folded to lower case where the database ignores case. */
+    private String nameKey(String name) {
+        return modeller.caseSensitiveNames() ? name : name.toLowerCase(Locale.ROOT);
     }
 
     private boolean isSameDefault(Column one, Column other) {
