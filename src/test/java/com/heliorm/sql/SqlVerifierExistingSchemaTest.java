@@ -71,4 +71,50 @@ class SqlVerifierExistingSchemaTest extends AbstractSqlTest {
         var ddl = showCreateTable("undefaulted");
         assertTrue(ddl.contains("`extra` varchar(10) DEFAULT NULL"), ddl);
     }
+
+    @Test
+    void aColumnWhoseNameDiffersOnlyInCaseIsNotRenamedOnMysql() throws Exception {
+        exec("DROP TABLE IF EXISTS casecol",
+                "CREATE TABLE casecol (acctsessionid VARCHAR(10) NOT NULL DEFAULT '')");
+        var table = new TestTable(db, "casecol");
+        table.addColumn(new TestStringColumn(table, "acctSessionId", JDBCType.VARCHAR, false, "", false, false, 10));
+
+        var actions = gentle.synchronizeDatabaseTable(table);
+
+        // MySQL/MariaDB column names are case-insensitive: renaming changes nothing but the spelling on disk
+        assertEquals(List.of(), actions);
+        assertTrue(showCreateTable("casecol").contains("`acctsessionid`"), showCreateTable("casecol"));
+    }
+
+    @Test
+    void aColumnWhoseNameDiffersOnlyInCaseIsNeverDeletedAsMissing() throws Exception {
+        exec("DROP TABLE IF EXISTS casedelete",
+                "CREATE TABLE casedelete (name VARCHAR(10) NOT NULL DEFAULT '', acctsessionid VARCHAR(10) NOT NULL DEFAULT '')");
+        var table = new TestTable(db, "casedelete");
+        table.addColumn(new TestStringColumn(table, "name", JDBCType.VARCHAR, false, "", false, false, 10));
+        table.addColumn(new TestStringColumn(table, "acctSessionId", JDBCType.VARCHAR, false, "", false, false, 10));
+        var deleting = SqlVerifier.forModeller(modeller, true, false);
+
+        var actions = deleting.synchronizeDatabaseTable(table);
+
+        assertEquals(List.of(), actions);
+        assertTrue(showCreateTable("casedelete").toLowerCase().contains("`acctsessionid`"), showCreateTable("casedelete"));
+    }
+
+    @Test
+    void anIndexWhoseNameDiffersOnlyInCaseIsTheSameIndexOnMysql() throws Exception {
+        exec("DROP TABLE IF EXISTS caseidx",
+                "CREATE TABLE caseidx (username VARCHAR(10) NOT NULL DEFAULT '', KEY username (username))");
+        var table = new TestTable(db, "caseidx");
+        var username = new TestStringColumn(table, "username", JDBCType.VARCHAR, false, "", false, false, 10);
+        table.addColumn(username);
+        var index = new TestIndex(table, "Username", false);
+        index.addColumn(username);
+        table.addIndex(index);
+
+        // used to try to add a second index "Username" and fail with a duplicate key name
+        var actions = gentle.synchronizeDatabaseTable(table);
+
+        assertEquals(List.of(), actions);
+    }
 }
