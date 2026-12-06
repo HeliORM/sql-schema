@@ -8,6 +8,7 @@ import java.sql.JDBCType;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -116,5 +117,46 @@ class SqlVerifierExistingSchemaTest extends AbstractSqlTest {
         var actions = gentle.synchronizeDatabaseTable(table);
 
         assertEquals(List.of(), actions);
+    }
+
+    @Test
+    void aFailedIndexChangeLeavesTheExistingIndexInPlace() throws Exception {
+        exec("DROP TABLE IF EXISTS idxfail",
+                "CREATE TABLE idxfail (a VARCHAR(10) NOT NULL DEFAULT '', KEY idx (a))",
+                "INSERT INTO idxfail (a) VALUES ('x'), ('x')");
+        var table = new TestTable(db, "idxfail");
+        var a = new TestStringColumn(table, "a", JDBCType.VARCHAR, false, "", false, false, 10);
+        table.addColumn(a);
+        var unique = new TestIndex(table, "idx", true);
+        unique.addColumn(a);
+        table.addIndex(unique);
+
+        // the duplicate rows make the unique index impossible: the change fails, and must be all-or-nothing
+        assertThrows(SqlModellerException.class, () -> gentle.synchronizeDatabaseTable(table));
+
+        var ddl = showCreateTable("idxfail");
+        assertTrue(ddl.contains("KEY `idx` (`a`)"), ddl);
+    }
+
+    @Test
+    void aChangedIndexIsReplacedInOneStep() throws Exception {
+        exec("DROP TABLE IF EXISTS idxchange",
+                "CREATE TABLE idxchange (a VARCHAR(10) NOT NULL DEFAULT '', b VARCHAR(10) NOT NULL DEFAULT '', KEY idx (a, b))");
+        var table = new TestTable(db, "idxchange");
+        var a = new TestStringColumn(table, "a", JDBCType.VARCHAR, false, "", false, false, 10);
+        var b = new TestStringColumn(table, "b", JDBCType.VARCHAR, false, "", false, false, 10);
+        table.addColumn(a);
+        table.addColumn(b);
+        var reversed = new TestIndex(table, "idx", false);
+        reversed.addColumn(b);
+        reversed.addColumn(a);
+        table.addIndex(reversed);
+
+        var actions = gentle.synchronizeDatabaseTable(table);
+
+        assertEquals(1, actions.size());
+        assertEquals(Action.Type.MODIFY_INDEX, actions.getFirst().type());
+        var ddl = showCreateTable("idxchange");
+        assertTrue(ddl.contains("KEY `idx` (`b`,`a`)"), ddl);
     }
 }
