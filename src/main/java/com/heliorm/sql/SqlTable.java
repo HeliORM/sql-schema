@@ -1,7 +1,7 @@
 package com.heliorm.sql;
 
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -11,8 +11,8 @@ final class SqlTable implements Table {
 
     private final Database database;
     private final String name;
-    private final Map<String, Column> columns = new HashMap<>();
-    private final Map<String, Index> indexes = new HashMap<>();
+    private final Map<String, Column> columns = new LinkedHashMap<>();
+    private final Map<String, Index> indexes = new LinkedHashMap<>();
 
     SqlTable(Database database, String name) {
         this.database = database;
@@ -39,12 +39,12 @@ final class SqlTable implements Table {
 
     @Override
     public Set<Column> getColumns() {
-        return new HashSet<>(columns.values());
+        return new LinkedHashSet<>(columns.values());
     }
 
     @Override
     public Set<Index> getIndexes() {
-        return new HashSet<>(indexes.values());
+        return new LinkedHashSet<>(indexes.values());
     }
 
     @Override

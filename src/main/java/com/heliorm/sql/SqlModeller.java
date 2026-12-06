@@ -8,7 +8,7 @@ import java.sql.JDBCType;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -83,7 +83,7 @@ public abstract class SqlModeller {
         try (var con = con()) {
             var dbm = con.getMetaData();
             var table = new SqlTable(database, name);
-            var sqlColumns = new HashMap<String, SqlColumn>();
+            var sqlColumns = new LinkedHashMap<String, SqlColumn>();
             try (var columns = dbm.getColumns(database.name(), null, table.getName(), "%")) {
                 while (columns.next()) {
                     var column = getColumnFromResultSet(table, columns);
@@ -105,7 +105,7 @@ public abstract class SqlModeller {
             for (var column : sqlColumns.values()) {
                 table.addColumn(column);
             }
-            var idxMap = new HashMap<String, SqlIndex>();
+            var idxMap = new LinkedHashMap<String, SqlIndex>();
             try (var indexes = dbm.getIndexInfo(database.name(), null, table.getName(), false, false)) {
                 while (indexes.next()) {
                     var index_name = indexes.getString("INDEX_NAME");
