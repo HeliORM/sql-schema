@@ -20,6 +20,7 @@ import com.heliorm.sql.Table;
 import com.heliorm.sql.TimeColumn;
 import com.heliorm.sql.TimeStampColumn;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.JDBCType;
 import java.sql.ResultSet;
@@ -29,9 +30,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static java.lang.String.format;
@@ -185,6 +188,10 @@ public final class MysqlModeller extends SqlModeller {
             type.append(" DEFAULT ").append(switch (column) {
                 case StringColumn sc -> "'" + sc.defaultValue() + "'";
                 case EnumColumn ec -> "'" + ec.defaultValue() + "'";
+                case DateColumn c -> temporalDefault(c.defaultValue());
+                case TimeColumn c -> temporalDefault(c.defaultValue());
+                case DateTimeColumn c -> temporalDefault(c.defaultValue());
+                case TimeStampColumn c -> temporalDefault(c.defaultValue());
                 default -> column.defaultValue();
             });
         }
@@ -387,6 +394,71 @@ public final class MysqlModeller extends SqlModeller {
                 yield text;
             }
         };
+    }
+
+    private static final Pattern CURRENT_TIME = Pattern.compile("(current_timestamp|now|localtime|localtimestamp)(\\((\\d*)\\))?");
+
+    @Override
+    protected String normalizeDefault(Column column, String value) {
+        var text = value.trim();
+        switch (column) {
+            case IntegerColumn ignored -> {
+                return normalizeNumber(text);
+            }
+            case DoubleColumn ignored -> {
+                return normalizeNumber(text);
+            }
+            case DecimalColumn ignored -> {
+                return normalizeNumber(text);
+            }
+            case DateColumn ignored -> {
+                return normalizeTemporal(text);
+            }
+            case TimeColumn ignored -> {
+                return normalizeTemporal(text);
+            }
+            case DateTimeColumn ignored -> {
+                return normalizeTemporal(text);
+            }
+            case TimeStampColumn ignored -> {
+                return normalizeTemporal(text);
+            }
+            default -> {
+                return value;
+            }
+        }
+    }
+
+    /** A number, whether or not quoted, spelled the same whatever its trailing zeros: 5, '5', 5.0 and 5.00 are one default. */
+    private static String normalizeNumber(String text) {
+        try {
+            return new BigDecimal(unquote(text)).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException ex) {
+            return text;
+        }
+    }
+
+    /** CURRENT_TIMESTAMP, now(), current_timestamp() and so on are one default; a literal is compared without quotes. */
+    private static String normalizeTemporal(String text) {
+        var matcher = CURRENT_TIME.matcher(text.toLowerCase(Locale.ROOT));
+        if (matcher.matches()) {
+            return "current_timestamp(" + (matcher.group(3) == null ? "" : matcher.group(3)) + ")";
+        }
+        return unquote(text);
+    }
+
+    private static String unquote(String text) {
+        return text.length() >= 2 && text.startsWith("'") && text.endsWith("'")
+                ? text.substring(1, text.length() - 1)
+                : text;
+    }
+
+    /** A temporal default is either a function (current_timestamp) which stays bare, or a literal, which must be quoted. */
+    private static String temporalDefault(String value) {
+        var text = value.trim();
+        return CURRENT_TIME.matcher(text.toLowerCase(Locale.ROOT)).matches() || text.startsWith("'")
+                ? text
+                : "'" + text + "'";
     }
 
     private String dropKey(Column column) {

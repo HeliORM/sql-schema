@@ -348,6 +348,20 @@ public abstract class SqlModeller {
     protected abstract String extractDefault(String string);
 
     /**
+     * Put a column's default value into one canonical spelling so that the default a model gives and the one the
+     * database reports can be compared. Databases report defaults in their own spelling ({@code current_timestamp()}
+     * for what was declared as {@code CURRENT_TIMESTAMP}, {@code 0.00} for {@code 0}), and comparing the text would
+     * call every such column "modified" on every run. The default implementation changes nothing.
+     *
+     * @param column The column the default belongs to
+     * @param value  The default value, never null
+     * @return The canonical spelling
+     */
+    protected String normalizeDefault(Column column, String value) {
+        return value;
+    }
+
+    /**
      * Determine if a column is a SET column
      *
      * @param colunmName The column name
