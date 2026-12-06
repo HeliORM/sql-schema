@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -105,6 +106,7 @@ public abstract class SqlModeller {
             for (var column : sqlColumns.values()) {
                 table.addColumn(column);
             }
+            var prefixes = readIndexPrefixLengths(database, table.getName());
             var idxMap = new LinkedHashMap<String, SqlIndex>();
             try (var indexes = dbm.getIndexInfo(database.name(), null, table.getName(), false, false)) {
                 while (indexes.next()) {
@@ -118,7 +120,12 @@ public abstract class SqlModeller {
                         sqlIndex = new SqlIndex(table, index_name, !non_unique);
                         idxMap.put(index_name, sqlIndex);
                     }
-                    sqlIndex.addColunm(table.getColumn(column_name));
+                    var prefix = prefixes.get(index_name + "\u0000" + column_name);
+                    if (prefix == null) {
+                        sqlIndex.addColunm(table.getColumn(column_name));
+                    } else {
+                        sqlIndex.addColunm(table.getColumn(column_name), prefix);
+                    }
                 }
             }
             for (Index index : idxMap.values()) {
@@ -390,9 +397,44 @@ public abstract class SqlModeller {
                 index.unique() ? "UNIQUE " : "",
                 getIndexName(index),
                 getTableName(index.table()),
-                index.columns().stream()
-                        .map(this::getColumnName)
-                        .collect(Collectors.joining(",")));
+                indexColumnList(index));
+    }
+
+    /**
+     * The prefix length of every prefix index column in a table, for databases that have prefix indexes.
+     * JDBC's {@code getIndexInfo()} does not report them. The default has none.
+     *
+     * @param database The database
+     * @param table    The name of the table
+     * @return The prefix lengths keyed by the index name, a NUL character and the column name
+     * @throws SqlModellerException Thrown if there is a problem reading them
+     */
+    protected Map<String, Integer> readIndexPrefixLengths(Database database, String table) throws SqlModellerException {
+        return Map.of();
+    }
+
+    /**
+     * The column list of an index as it is written in SQL, in index column order and with prefix lengths if
+     * the database supports them.
+     *
+     * @param index The index
+     * @return The comma separated column list
+     */
+    protected final String indexColumnList(Index index) {
+        return index.columns().stream()
+                .map(column -> indexColumn(index, column))
+                .collect(Collectors.joining(","));
+    }
+
+    /**
+     * One column of an index as it is written in SQL. Databases with prefix indexes add the prefix length.
+     *
+     * @param index  The index
+     * @param column The column
+     * @return The SQL
+     */
+    protected String indexColumn(Index index, Column column) {
+        return getColumnName(column);
     }
 
     /**

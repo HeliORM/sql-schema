@@ -29,7 +29,9 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.StringJoiner;
@@ -65,13 +67,42 @@ public final class MysqlModeller extends SqlModeller {
             body.add(format("%sKEY %s (%s)",
                     index.unique() ? "UNIQUE " : "",
                     getIndexName(index),
-                    index.columns().stream()
-                            .map(this::getColumnName)
-                            .collect(Collectors.joining(","))));
+                    indexColumnList(index)));
         }
         return format("CREATE TABLE %s (", getTableName(table)) +
                 body +
                 ")";
+    }
+
+    @Override
+    protected String indexColumn(Index index, Column column) {
+        var prefix = index.prefixLength(column);
+        return prefix.isPresent() ? format("%s(%d)", getColumnName(column), prefix.getAsInt()) : getColumnName(column);
+    }
+
+    @Override
+    protected Map<String, Integer> readIndexPrefixLengths(Database database, String table) throws SqlModellerException {
+        var prefixes = new HashMap<String, Integer>();
+        var query = anonymousDb
+                ? "SELECT INDEX_NAME, COLUMN_NAME, SUB_PART FROM information_schema.STATISTICS "
+                + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND SUB_PART IS NOT NULL"
+                : "SELECT INDEX_NAME, COLUMN_NAME, SUB_PART FROM information_schema.STATISTICS "
+                + "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND SUB_PART IS NOT NULL";
+        try (var con = con(); var stmt = con.prepareStatement(query)) {
+            var next = 1;
+            if (!anonymousDb) {
+                stmt.setString(next++, database.name());
+            }
+            stmt.setString(next, table);
+            try (var rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    prefixes.put(rs.getString(1) + "\u0000" + rs.getString(2), rs.getInt(3));
+                }
+            }
+        } catch (SQLException ex) {
+            throw new SqlModellerException(format("Error reading index prefix lengths of table '%s' (%s)", table, ex.getMessage()), ex);
+        }
+        return prefixes;
     }
 
     @Override
@@ -304,9 +335,7 @@ public final class MysqlModeller extends SqlModeller {
                 getIndexName(index),
                 index.unique() ? "UNIQUE " : "",
                 getIndexName(index),
-                index.columns().stream()
-                        .map(this::getColumnName)
-                        .collect(Collectors.joining(",")));
+                indexColumnList(index));
     }
 
     @Override

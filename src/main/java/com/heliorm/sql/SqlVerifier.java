@@ -149,8 +149,16 @@ public final class SqlVerifier {
     private boolean isSame(Index one, Index other) {
         var same = sameName(one.name(), other.name())
                 && (one.unique() == other.unique());
-        if (same) {
-            return isSame(one.columns(), other.columns());
+        if (same && isSame(one.columns(), other.columns())) {
+            // a prefix index and a full column index on the same column are different indexes
+            var oneColumns = List.copyOf(one.columns());
+            var otherColumns = List.copyOf(other.columns());
+            for (var i = 0; i < oneColumns.size(); i++) {
+                if (!one.prefixLength(oneColumns.get(i)).equals(other.prefixLength(otherColumns.get(i)))) {
+                    return false;
+                }
+            }
+            return true;
         }
         return false;
     }
