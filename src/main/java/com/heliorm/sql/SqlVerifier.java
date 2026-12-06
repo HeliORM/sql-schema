@@ -2,6 +2,7 @@ package com.heliorm.sql;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,9 +54,9 @@ public final class SqlVerifier {
     private List<Action> synchronizeColumns(Table table) throws SqlModellerException {
         Table sqlTable = modeller.readTable(table.getDatabase(), table.getName());
         Map<String, Column> tableColumns = table.getColumns().stream()
-                .collect(Collectors.toMap(Column::name, col -> col));
+                .collect(Collectors.toMap(Column::name, col -> col, (a, b) -> b, LinkedHashMap::new));
         Map<String, Column> sqlColumns = sqlTable.getColumns().stream()
-                .collect(Collectors.toMap(Column::name, col -> col));
+                .collect(Collectors.toMap(Column::name, col -> col, (a, b) -> b, LinkedHashMap::new));
         List<Action> actions = new ArrayList<>();
         for (var name : tableColumns.keySet()) {
             var tableColumn = tableColumns.get(name);
@@ -107,9 +108,9 @@ public final class SqlVerifier {
     private List<Action> synchronizeIndexes(Table table) throws SqlModellerException {
         Table sqlTable = modeller.readTable(table.getDatabase(), table.getName());
         Map<String, Index> tableIndexes = table.getIndexes().stream()
-                .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col));
+                .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col, (a, b) -> b, LinkedHashMap::new));
         Map<String, Index> sqlIndexes = sqlTable.getIndexes().stream()
-                .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col));
+                .collect(Collectors.toMap(index -> nameKey(index.name()), col -> col, (a, b) -> b, LinkedHashMap::new));
         List<Action> actions = new ArrayList<>();
         for (String name : tableIndexes.keySet()) {
             Index tableIndex = tableIndexes.get(name);

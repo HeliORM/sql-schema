@@ -20,7 +20,12 @@ public interface Table {
      */
     String getName();
 
-    /** Get the columns in this table
+    /** Get the columns in this table.
+     *
+     * <p>The set is iterated in column order: the order in the model for a table a caller describes, the order
+     * in the database for one that was read. Implementations must therefore return an ordered set (for example a
+     * {@code LinkedHashSet}); the order decides the order of columns in {@code CREATE TABLE} and in columns added to
+     * an existing table, as it already does for {@link Index#columns()}.
      *
      * @return The columns
      */
