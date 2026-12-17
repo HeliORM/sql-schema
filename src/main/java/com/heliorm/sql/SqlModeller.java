@@ -673,6 +673,17 @@ public abstract class SqlModeller {
     }
 
     /**
+     * The fractional-second precision of a date/time column, from the column size JDBC reports: 19 characters for
+     * whole seconds ({@code yyyy-MM-dd HH:mm:ss}), plus a point and one character per fractional digit.
+     *
+     * @param size The column size from the JDBC metadata
+     * @return The number of fractional digits, 0 for whole seconds
+     */
+    private static int fractionalPrecision(int size) {
+        return size > 20 ? size - 20 : 0;
+    }
+
+    /**
      * Determine if the given JDBC type represents a binary column
      *
      * @param jdbcType The JDBC type
@@ -720,10 +731,11 @@ public abstract class SqlModeller {
                 return new SqlTimeColumn(table, columnName, nullable, defVal);
             }
             if (isDateTimeColumn(jdbcType)) {
+                var precision = fractionalPrecision(size);
                 if (typeName.equals("DATETIME")) {
-                    return new SqlDateTimeColumn(table, columnName, jdbcType, nullable, defVal);
+                    return new SqlDateTimeColumn(table, columnName, jdbcType, nullable, defVal, precision);
                 } else {
-                    return new SqlTimeStampColumn(table, columnName, jdbcType, nullable, defVal);
+                    return new SqlTimeStampColumn(table, columnName, jdbcType, nullable, defVal, precision);
                 }
             }
             return switch (jdbcType) {

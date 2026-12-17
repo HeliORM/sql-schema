@@ -203,8 +203,8 @@ public final class MysqlModeller extends SqlModeller {
             }
             case DateColumn ignored -> typeName = "DATE";
             case TimeColumn ignored -> typeName = "TIME";
-            case DateTimeColumn ignored -> typeName = "DATETIME";
-            case TimeStampColumn ignored -> typeName = "TIMESTAMP";
+            case DateTimeColumn c -> typeName = withPrecision("DATETIME", c.precision());
+            case TimeStampColumn c -> typeName = withPrecision("TIMESTAMP", c.precision());
             case DoubleColumn ignored -> typeName = "DOUBLE";
             case BooleanColumn ignored -> typeName = "BOOLEAN";
             case BitColumn bitColumn -> typeName = format("BIT(%d)", bitColumn.bits());
@@ -390,14 +390,19 @@ public final class MysqlModeller extends SqlModeller {
             if (other instanceof TimeColumn) {
                 return true;
             }
-        } else if (one instanceof DateTimeColumn) {
-            if (other instanceof DateTimeColumn) {
-                return true;
+        } else if (one instanceof DateTimeColumn dateTime) {
+            if (other instanceof DateTimeColumn otherDateTime) {
+                return dateTime.precision() == otherDateTime.precision();
             }
         } else if (one instanceof DoubleColumn) {
             if (other instanceof DoubleColumn) {
                 return true;
             }
+        } else if (one instanceof TimeStampColumn timeStamp) {
+            if (other instanceof TimeStampColumn otherTimeStamp) {
+                return timeStamp.precision() == otherTimeStamp.precision();
+            }
+            return false;
         } else if (one instanceof BinaryColumn bin1) {
             if (other instanceof BinaryColumn bin2) {
                 return actualLength(bin1) == actualLength(bin2);
@@ -405,6 +410,10 @@ public final class MysqlModeller extends SqlModeller {
             return false;
         }
         return one.jdbcType() == other.jdbcType();
+    }
+
+    private static String withPrecision(String typeName, int precision) {
+        return precision > 0 ? format("%s(%d)", typeName, precision) : typeName;
     }
 
     @Override

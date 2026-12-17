@@ -4,6 +4,8 @@ import java.sql.JDBCType;
 
 public final class TestDateTimeColumn extends TestColumn implements DateTimeColumn{
 
+    private int precision;
+
 
     public TestDateTimeColumn(Table table, String name, JDBCType jdbcType) {
         super(table, name, jdbcType);
@@ -17,4 +19,13 @@ public final class TestDateTimeColumn extends TestColumn implements DateTimeColu
         super(table, name, jdbcType, nullable, false,false);
     }
 
+    TestDateTimeColumn withPrecision(int precision) {
+        this.precision = precision;
+        return this;
+    }
+
+    @Override
+    public int precision() {
+        return precision;
+    }
 }
